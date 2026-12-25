@@ -25,8 +25,7 @@ disclosed vulnerabilities.
 
 ### Download and read the data
 
-Download `DiagVul.zip` and `SHA256SUMS` from the **Releases** section of this
-repository. Save both files in an `assets` directory next to your checkout.
+Download `DiagVul.zip` and `SHA256SUMS` from [Releases](https://github.com/viobert/DiagVul/releases). Save both files in an `assets` directory next to your checkout.
 Run the following commands from the repository root.
 
 ```bash
@@ -62,6 +61,7 @@ against the partition statistics in Table 2 and the training sample lists.
 ```bash
 python3.11 -m venv .venv
 source .venv/bin/activate
+python -m pip install --index-url https://download.pytorch.org/whl/cpu 'torch==2.12.1'
 python -m pip install -c constraints/cpu-tested.txt -e '.[dev]'
 python tools/verify_dataset.py ../assets/DiagVul
 python tools/check_selection.py ../assets/DiagVul
@@ -91,7 +91,8 @@ credentials. Copy [the environment template](configs/example.env) to `env/.env`
 and fill in the settings for your workflow. To rebuild the dataset from source,
 obtain the upstream datasets and install Git and clang-format.
 
-Run the offline tests with `python -m pytest`.
+The setup above uses CPU PyTorch for offline testing. Run the tests with
+`python -m pytest`. For GPU experiments, follow the [model setup](docs/modeling.md).
 
 ## Citation and licensing
 

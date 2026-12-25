@@ -1,0 +1,9 @@
+method: traversal
+version: "4.20"
+view_id: "1000"
+artifacts_dir: cwe_data/cwe_4.20/traversal
+max_tool_calls: 20
+max_depth: 8
+max_backtrack: 1
+max_branch_distance: 1
+invalid_tool_call_retries: 1

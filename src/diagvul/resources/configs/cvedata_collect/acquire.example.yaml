@@ -1,0 +1,53 @@
+schema_version: cvedata_collect.acquire.config.v1
+
+# Set this to an absolute path. The local file is ignored by Git.
+data_root: "${CVEDATA_COLLECT_DATA_ROOT}"
+
+# UTC half-open incremental interval. 2026-08-01 is intentionally excluded.
+date_range:
+  start: "2026-06-01"
+  end: "2026-08-01"
+
+allowed_suffixes:
+  - .c
+  - .cc
+  - .cpp
+  - .cxx
+  - .h
+  - .hh
+  - .hpp
+  - .hxx
+
+cvelist:
+  repo_url: https://github.com/CVEProject/cvelistV5.git
+  ref: main
+
+nvd:
+  enabled: true
+  endpoint: https://services.nvd.nist.gov/rest/json/cves/2.0
+  api_key_env: NVD_API_KEY
+  # Keep at least 6.5 seconds when no API key is present.
+  request_interval_seconds: 6.5
+
+http:
+  user_agent: DiagVul-CVEDataCollect/0.2 (academic research)
+  timeout_seconds: 120
+  max_attempts: 4
+  backoff_initial_seconds: 2
+  backoff_max_seconds: 60
+
+git:
+  # One process only. Remote fetch batches are serialized globally.
+  request_interval_seconds: 1.5
+  # Only the official GitHub Commit API uses this optional token. Public Git
+  # transport remains anonymous. Without a token, keep at least 61 seconds
+  # between the rare abbreviated-SHA resolution requests (60 requests/hour).
+  github_api_token_env: GITHUB_TOKEN
+  github_api_request_interval_seconds: 61.0
+  batch_size: 16
+  max_attempts: 3
+  backoff_initial_seconds: 30
+  backoff_max_seconds: 300
+  max_blob_bytes: 33554432
+  max_patch_bytes: 134217728
+  max_cpp_files_per_commit: 512

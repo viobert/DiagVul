@@ -1,0 +1,76 @@
+# Copyright (c) 2026, NVIDIA CORPORATION.  All rights reserved.
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+def apply_interleaved_mrope(self, freqs, mrope_section):
+    """Apply interleaved MRoPE to 3D rotary embeddings.
+    Reorganizes frequency layout from chunked [TTT...HHH...WWW] to
+    interleaved [THTHWHTHW...TT], preserving frequency continuity.
+    args:
+        x: (3, bs, seq_len, head_dim // 2)
+        mrope_section: (3,)
+    returns:
+        x_t: (bs, seq_len, head_dim // 2)
+    """
+    freqs_t = freqs[0]  # just overwrite the first dimension T
+    for dim, offset in enumerate((1, 2), start=1):  # H, W
+        length = mrope_section[dim] * 3
+        idx = slice(offset, length, 3)
+        freqs_t[..., idx] = freqs[dim, ..., idx]
+    return freqs_t
+
+def forward(
+    self,
+    position_ids: torch.Tensor,
+    mrope_section: List[int] | None,
+    packed_seq_params: Optional[PackedSeqParams] = None,
+    **kwargs,
+) -> Tensor:
+    """Forward pass of multimodal RoPE embedding.
+
+    Args:
+        position_ids (torch.Tensor): A postion_id tensor with shape [3, batchsize, seqlens]
+        mrope_section (list[int]): Multimodal rope section is for channel dimension of temporal,
+            height and width in rope calculation.
+        packed_seq_params (PackedSeqParams, optional): Packed sequence params. Defaults to None.
+    Returns:
+        Tensor: Embeddings after applying RoPE.
+    """
+    if position_ids.ndim == 2:
+        position_ids = position_ids[None, ...].expand(3, position_ids.shape[0], -1)
+    # Use fp32 for position indices to avoid precision loss when inv_freq is bf16.
+    seq = position_ids.to(device=self.inv_freq.device, dtype=torch.float32)
+
+    if self.seq_len_interpolation_factor is not None:
+        seq *= 1 / self.seq_len_interpolation_factor
+
+    # shape (3, bs, dim, 1)
+    inv_freq_expanded = self.inv_freq[None, None, :, None].expand(3, seq.shape[1], -1, 1)
+    # shape (3, bs, 1, seq_length)
+    seq_expanded = seq[:, :, None, :].float()
+    # shape (3, bs, seq_length, dim)
+    freqs = (inv_freq_expanded @ seq_expanded).transpose(2, 3)
+    if mrope_section is not None:
+        freqs = self.apply_interleaved_mrope(freqs, mrope_section)
+    else:
+        # if mrope_section is not provided, use default mrope section
+        freqs = self.apply_interleaved_mrope(freqs, self.mrope_section)
+    emb = torch.cat((freqs, freqs), dim=-1)
+
+    # shape (seq_length, bs, 1, 2 * dim)
+    emb = emb[..., None, :].transpose(0, 1).contiguous()
+    if self.cp_group.size() > 1 and not self.is_thd_format:
+        # slice rotary_pos_emb along sequence dimension and select the parition of the current
+        # CP rank
+        emb = get_pos_emb_on_this_cp_rank(emb, 0, self.cp_group)
+    return emb

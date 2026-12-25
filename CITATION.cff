@@ -1,0 +1,53 @@
+cff-version: 1.2.0
+message: Please cite the accompanying paper when using DiagVul.
+title: DiagVul
+version: 1.0.0
+type: software
+authors:
+- given-names: Kaixuan
+  family-names: Men
+- given-names: Xiang
+  family-names: Gao
+- given-names: Tianlin
+  family-names: Li
+- given-names: Qingao
+  family-names: Dong
+- given-names: Kai
+  family-names: Huang
+- given-names: Xudong
+  family-names: Ma
+- given-names: Yongkai
+  family-names: Tian
+- given-names: Jiahao
+  family-names: Fan
+- given-names: Yang
+  family-names: Liu
+- given-names: Jie
+  family-names: Luo
+license: Apache-2.0
+preferred-citation:
+  type: unpublished
+  title: What Counts as a Match in Vulnerability Detection? A Dataset with Fine-Grained Annotations Linking Root-Cause Lines
+    to Weakness Types
+  authors:
+  - given-names: Kaixuan
+    family-names: Men
+  - given-names: Xiang
+    family-names: Gao
+  - given-names: Tianlin
+    family-names: Li
+  - given-names: Qingao
+    family-names: Dong
+  - given-names: Kai
+    family-names: Huang
+  - given-names: Xudong
+    family-names: Ma
+  - given-names: Yongkai
+    family-names: Tian
+  - given-names: Jiahao
+    family-names: Fan
+  - given-names: Yang
+    family-names: Liu
+  - given-names: Jie
+    family-names: Luo
+  year: 2026

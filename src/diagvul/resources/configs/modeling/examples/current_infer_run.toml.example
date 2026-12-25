@@ -1,0 +1,88 @@
+# Copy this file to current_infer_run.toml; replace every REPLACE field.
+# This is a technical pilot template, not a published experimental result.
+schema_version = "diagvul.inference-run.v2"
+experiment_version = "local-pilot-v1"
+recipe_path = "configs/modeling/infer/recipes/binary_vulnerability_semantic_label.toml"
+model_config_path = "configs/modeling/local/model.toml"
+model_verification = "trusted_local_path"
+
+[paths]
+conda_sh = "/REPLACE/conda/etc/profile.d/conda.sh"
+model_root = "/REPLACE/models"
+data_root = "/REPLACE/datasets"
+
+[software]
+vllm_conda_env = "REPLACE_GPU_ENV"
+client_conda_env = "REPLACE_CLIENT_ENV"
+expected_vllm_version = "REPLACE_EXACT_VERSION"
+expected_torch_cuda = "REPLACE_CUDA_VERSION"
+
+[selection]
+mode = "range"
+offset = 0
+limit = 2
+
+[thinking]
+enabled = false
+reasoning_effort = ""
+reasoning_parser = ""
+
+[generation]
+n = 1
+temperature = 0.0
+top_p = 1.0
+top_k = 0
+min_p = 0.0
+presence_penalty = 0.0
+frequency_penalty = 0.0
+repetition_penalty = 1.0
+max_tokens = 16
+min_tokens = 1
+logprobs = true
+top_logprobs = 20
+structured_choice = true
+
+[serving]
+cuda_devices = [0]
+host = "127.0.0.1"
+port = 8000
+data_parallel_size = 1
+tensor_parallel_size = 1
+api_server_count = 1
+dtype = "bfloat16"
+data_parallel_backend = "mp"
+max_model_len = 131072
+max_num_seqs = 1
+max_num_batched_tokens = 8192
+gpu_memory_utilization = 0.9
+logprobs_mode = "raw_logprobs"
+prefix_caching = false
+mamba_cache_mode = "none"
+generation_config = "vllm"
+language_model_only = true
+seed = 42
+nccl_net = "Socket"
+nofile_limit = 65536
+busy_gpu_limit_mib = 100
+ready_timeout_seconds = 600
+stop_timeout_seconds = 60
+
+[client]
+concurrency = 1
+queue_factor = 2
+retries = 2
+retry_base_seconds = 1.0
+retryable_status_codes = [429, 500, 502, 503, 504]
+connect_timeout = 30.0
+read_timeout = 1800.0
+write_timeout = 30.0
+pool_timeout = 30.0
+keepalive_expiry_seconds = 60.0
+http2 = false
+flush_every = 1
+progress_every = 1
+
+[artifacts]
+result_root = "artifacts/results/modeling"
+log_root = "artifacts/logs/modeling"
+tmp_root = "artifacts/intermediate/modeling"

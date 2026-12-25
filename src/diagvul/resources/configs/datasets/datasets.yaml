@@ -1,0 +1,52 @@
+data_root: "${DIAGVUL_DATA_ROOT}"
+final_output: "${DIAGVUL_DATA_ROOT}/intermediate/merged/hf_dataset"
+
+datasets:
+  bigvul:
+    name: BigVul
+    raw_path: "${DIAGVUL_DATA_ROOT}/BigVul/MSR_data_cleaned.json"
+    output_path: "${DIAGVUL_DATA_ROOT}/intermediate/sources/bigvul/hf_dataset"
+  devign:
+    name: Devign
+    raw_path: "${DIAGVUL_DATA_ROOT}/Devign/function.json"
+    output_path: "${DIAGVUL_DATA_ROOT}/intermediate/sources/devign/hf_dataset"
+  reveal:
+    name: REVEAL
+    raw_path: "${DIAGVUL_DATA_ROOT}/REVEAL"
+    output_path: "${DIAGVUL_DATA_ROOT}/intermediate/sources/reveal/hf_dataset"
+  cvefixes:
+    name: CVEfixes
+    raw_path: "${DIAGVUL_DATA_ROOT}/CVEfixes/data"
+    output_path: "${DIAGVUL_DATA_ROOT}/intermediate/sources/cvefixes/hf_dataset"
+  crossvul:
+    name: CrossVul
+    raw_path: "${DIAGVUL_DATA_ROOT}/CrossVul/dataset_final_sorted"
+    output_path: "${DIAGVUL_DATA_ROOT}/intermediate/sources/crossvul/hf_dataset"
+  diversevul:
+    name: DiverseVul
+    raw_path: "${DIAGVUL_DATA_ROOT}/DiverseVul/diversevul_20230702.json"
+    output_path: "${DIAGVUL_DATA_ROOT}/intermediate/sources/diversevul/hf_dataset"
+  sven:
+    name: SVEN
+    raw_path: "${DIAGVUL_DATA_ROOT}/SVEN/data_train_val"
+    output_path: "${DIAGVUL_DATA_ROOT}/intermediate/sources/sven/hf_dataset"
+  reposvul:
+    name: ReposVul
+    raw_path: "${DIAGVUL_DATA_ROOT}/ReposVul"
+    output_path: "${DIAGVUL_DATA_ROOT}/intermediate/sources/reposvul/hf_dataset"
+  realvul:
+    name: RealVul
+    raw_path: "${DIAGVUL_DATA_ROOT}/RealVul/data"
+    output_path: "${DIAGVUL_DATA_ROOT}/intermediate/sources/realvul/hf_dataset"
+  castle:
+    name: CASTLE
+    raw_path: "${DIAGVUL_DATA_ROOT}/CASTLE/CASTLE-Benchmark-main/datasets/CASTLE-C250.json"
+    output_path: "${DIAGVUL_DATA_ROOT}/intermediate/sources/castle/hf_dataset"
+  secvuleval:
+    name: SecVulEval
+    raw_path: "${DIAGVUL_DATA_ROOT}/SecVulEval/data"
+    output_path: "${DIAGVUL_DATA_ROOT}/intermediate/sources/secvuleval/hf_dataset"
+  benchvul:
+    name: BenchVul
+    raw_path: "${DIAGVUL_DATA_ROOT}/BenchVul/BenchVul.csv"
+    output_path: "${DIAGVUL_DATA_ROOT}/intermediate/sources/benchvul/hf_dataset"

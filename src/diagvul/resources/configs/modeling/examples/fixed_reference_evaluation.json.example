@@ -1,0 +1,44 @@
+{
+  "schema_version": "diagvul.gpu-fixed-reference-evaluation.v1",
+  "profile": "structured_vulnerability_fixed_reference_v1",
+  "model_id": "REPLACE_WITH_SERVED_MODEL_ID",
+  "dataset": {
+    "path": "/ABSOLUTE/FROZEN_DATASET",
+    "split": "test",
+    "fingerprint": "REPLACE_WITH_HF_FINGERPRINT",
+    "rows": "REPLACE_WITH_FULL_SPLIT_INTEGER_ROW_COUNT",
+    "files": {
+      "dataset_dict.json": "SHA256",
+      "test/state.json": "SHA256",
+      "test/dataset_info.json": "SHA256",
+      "test/data-00000-of-00001.arrow": "SHA256"
+    }
+  },
+  "cwe_graph": {
+    "path": "/ABSOLUTE/CWE_GRAPH",
+    "sha256": "SHA256"
+  },
+  "fixed_references": {
+    "ledger_path": "/ABSOLUTE/REFERENCE_LEDGER.jsonl",
+    "ledger_sha256": "SHA256",
+    "ground_truth_path": "/ABSOLUTE/GROUND_TRUTH.jsonl",
+    "ground_truth_sha256": "SHA256"
+  },
+  "reviews": null,
+  "bundles": [
+    {
+      "predictions": {
+        "path": "/ABSOLUTE/PREDICTIONS.jsonl",
+        "sha256": "SHA256"
+      },
+      "metadata": {
+        "path": "/ABSOLUTE/METADATA.json",
+        "sha256": "SHA256"
+      },
+      "contract": {
+        "path": "/ABSOLUTE/CONTRACT.toml",
+        "sha256": "SHA256"
+      }
+    }
+  ]
+}

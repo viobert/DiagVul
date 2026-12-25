@@ -1,0 +1,33 @@
+--- a/megatron/core/distributed/fsdp/src/megatron_fsdp/package_info.py
++++ b/megatron/core/distributed/fsdp/src/megatron_fsdp/package_info.py
+@@ -4,7 +4,7 @@
+ MAJOR = 0
+ MINOR = 5
+ PATCH = 0
+-PRE_RELEASE = ""
++PRE_RELEASE = 'rc0'
+ 
+ # Use the following formatting: (major, minor, patch, pre-release)
+ VERSION = (MAJOR, MINOR, PATCH, PRE_RELEASE)
+--- a/megatron/core/package_info.py
++++ b/megatron/core/package_info.py
+@@ -5,7 +5,7 @@
+ MAJOR = 0
+ MINOR = 18
+ PATCH = 0
+-PRE_RELEASE = ""
++PRE_RELEASE = ''
+ 
+ # Use the following formatting: (major, minor, patch, pre-release)
+ VERSION = (MAJOR, MINOR, PATCH, PRE_RELEASE)
+--- a/pyproject.toml
++++ b/pyproject.toml
+@@ -90,7 +90,7 @@
+ ]
+ 
+ dev = [
+-    "nvidia-modelopt[torch]>=0.44; sys_platform != 'darwin'",
++    "nvidia-modelopt[torch]==0.44.0rc5; sys_platform != 'darwin'",
+     "nvidia-resiliency-ext==0.6.0",
+     "tqdm",
+     "einops~=0.8",

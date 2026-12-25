@@ -1,0 +1,40 @@
+--- a/src/megatron/bridge/models/qwen_vl/modelling_qwen3_vl/text_model.py
++++ b/src/megatron/bridge/models/qwen_vl/modelling_qwen3_vl/text_model.py
+@@ -18,7 +18,7 @@
+ 3e5a40f2ee42a2c74/mbridge/models/qwen3_vl/gpt_model.py
+ """
+ 
+-from typing import Literal, Optional
++from typing import Any, Callable, Literal, Optional
+ 
+ import torch
+ from megatron.core import tensor_parallel
+@@ -120,6 +120,8 @@
+         *,
+         inference_params: Optional[BaseInferenceContext] = None,
+         loss_mask: Optional[Tensor] = None,
++        output_processor: Optional[Callable[..., Tensor]] = None,
++        output_processor_context: Optional[Any] = None,
+         # args for deepstack
+         visual_pos_masks: Optional[torch.Tensor] = None,
+         deepstack_visual_embeds: Optional[list[torch.Tensor]] = None,
+@@ -135,6 +137,10 @@
+         Args:
+             runtime_gather_output (bool): Gather output at runtime. Default None means
+                 `parallel_output` arg in the constructor will be used.
++            output_processor (Callable, optional): Custom output hook passed to
++                GPTModel._postprocess after the Qwen decoder.
++            output_processor_context (Any, optional): Context passed unchanged
++                to the custom output hook.
+         """
+ 
+         inference_context = deprecate_inference_params(inference_context, inference_params)
+@@ -210,6 +216,8 @@
+             runtime_gather_output=runtime_gather_output,
+             extra_block_kwargs=extra_block_kwargs,
+             inference_context=inference_context,
++            output_processor=output_processor,
++            output_processor_context=output_processor_context,
+         )
+ 
+         if _shadow_embedding:

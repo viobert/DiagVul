@@ -1,0 +1,20 @@
+DiagVul
+Copyright 2026 DiagVul contributors
+
+Original project code is licensed under Apache-2.0.
+Third-party datasets, models, CWE content and libraries retain their own terms.
+No dataset, model weight, private run artifact or credential is distributed here.
+
+The explicit Megatron Bridge/Core patches include context from NVIDIA projects.
+Their original licenses are preserved in src/diagvul/resources/patches/LICENSE.*.
+Copyright and license headers remain in the reconstructed upstream source.
+Changed files, official commits and exact source hashes are recorded in
+src/diagvul/resources/patches/source-provenance.json. No compiled extension is
+distributed here.
+
+New runtime compatibility changes are recorded separately in the adjacent
+qwen-output-processor-provenance.json and prepartitioned-packed-text-provenance.json.
+They do not replace the recovered historical source inventory. Offline contract
+tests contain licensed upstream method excerpts, including Transformer Engine's
+reference rotary implementation; its license is preserved as
+src/diagvul/resources/patches/LICENSE.transformer-engine.

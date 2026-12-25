@@ -1,0 +1,155 @@
+--- a/src/megatron/bridge/data/datasets/packed_sequence.py
++++ b/src/megatron/bridge/data/datasets/packed_sequence.py
+@@ -37,8 +37,26 @@
+ _shared_dataset = None
+ 
+ 
++def _to_multiprocessing_safe(value):
++    """Detach tensor/ndarray storage before returning a worker result.
++
++    Keeping one shared-memory-backed tensor per field and example can exhaust a
++    process's virtual-memory mapping limit on large datasets because the parent
++    retains every tokenized result until packing starts.
++    """
++    if isinstance(value, dict):
++        return {key: _to_multiprocessing_safe(child) for key, child in value.items()}
++    if isinstance(value, list):
++        return [_to_multiprocessing_safe(child) for child in value]
++    if isinstance(value, tuple):
++        return tuple(_to_multiprocessing_safe(child) for child in value)
++    if hasattr(value, "tolist"):
++        return value.tolist()
++    return value
++
++
+ def _tokenize_get_item(i):
+-    return _shared_dataset[i]
++    return _to_multiprocessing_safe(_shared_dataset[i])
+ 
+ 
+ def _tokenize_init_worker(dataset):
+@@ -92,10 +110,32 @@
+     chat_template = dataset_kwargs.pop("chat_template", None)
+     if chat_template:
+         # This is called during packing preparation (rank 0 only).
+-        # The chat template is only needed to create the packed .npy files.
+-        # Once created, all ranks load the pre-tokenized .npy files.
+-        if hasattr(tokenizer, "_tokenizer"):
+-            tokenizer._tokenizer.chat_template = chat_template
++        # Megatron's tokenizer stack can have three layers:
++        # DefaultTokenizerText -> HuggingFaceTokenizer -> PreTrainedTokenizer.
++        # `_chat_preprocess` may consult a different layer depending on the
++        # tokenizer implementation, so keep every exposed template in sync.
++        template_targets = [tokenizer]
++        megatron_tokenizer = getattr(tokenizer, "_tokenizer", None)
++        if megatron_tokenizer is not None:
++            template_targets.append(megatron_tokenizer)
++            hf_tokenizer = getattr(megatron_tokenizer, "tokenizer", None)
++            if hf_tokenizer is not None:
++                template_targets.append(hf_tokenizer)
++
++        configured_targets = 0
++        seen_target_ids = set()
++        for template_target in template_targets:
++            if id(template_target) in seen_target_ids:
++                continue
++            seen_target_ids.add(id(template_target))
++            if hasattr(template_target, "chat_template"):
++                template_target.chat_template = chat_template
++                configured_targets += 1
++
++        if configured_targets == 0:
++            raise TypeError(
++                "A chat_template was provided for packed SFT, but no tokenizer layer exposes a chat_template attribute."
++            )
+ 
+     if pad_seq_to_mult is not None and pad_seq_to_mult <= 0:
+         raise ValueError("pad_seq_to_mult must be a positive integer when provided.")
+@@ -128,6 +168,13 @@
+             assert max_seq_length >= max_length_to_pad
+             for key, val in data.items():
+                 if key in {"input_ids", "context_ids"}:
++                    # Newer tokenizer stacks may return torch.Tensor or ndarray
++                    # values, while packing below expects mutable Python lists.
++                    if not isinstance(val, list):
++                        if hasattr(val, "tolist"):
++                            val = val.tolist()
++                        else:
++                            val = list(val)
+                     if len(val) <= max_length_to_pad:
+                         # input_ids are truncated by 1 for labels; add 1 extra pad token
+                         val = val + [pad_id] * (max_length_to_pad - len(val) + 1)
+@@ -139,6 +186,27 @@
+                         )
+                         val = val[:max_seq_length]
+                     data[key] = val
++
++            # Keep assistant-only supervision aligned with the pre-padded token
++            # sequence. GPTSFTPackedDataset later concatenates masks using token
++            # boundaries, so leaving this mask at its original length silently
++            # shifts every segment after the first one in a pack.
++            if "loss_mask" in data and "input_ids" in data:
++                loss_mask = data["loss_mask"]
++                if not isinstance(loss_mask, list):
++                    if hasattr(loss_mask, "tolist"):
++                        loss_mask = loss_mask.tolist()
++                    else:
++                        loss_mask = list(loss_mask)
++                target_length = len(data["input_ids"])
++                if len(loss_mask) < target_length:
++                    loss_mask = loss_mask + [False] * (target_length - len(loss_mask))
++                elif len(loss_mask) > target_length:
++                    loss_mask = loss_mask[:target_length]
++                data["loss_mask"] = loss_mask
++
++                if len(data["loss_mask"]) != len(data["input_ids"]):
++                    raise ValueError("Pre-padded input_ids and loss_mask lengths must match.")
+             return
+ 
+         def ceil_to_nearest(n, m):
+--- a/src/megatron/bridge/models/qwen/qwen35_bridge.py
++++ b/src/megatron/bridge/models/qwen/qwen35_bridge.py
+@@ -615,13 +615,41 @@
+         """
+         Return MegatronMappingRegistry for Qwen3.5 dense ML model.
+ 
++        Transformers releases may expose Qwen3.5 text weights either directly
++        below ``model.`` or below ``model.language_model.``. Select the prefix
++        from the checkpoint keys when a source is attached. Keeping the legacy
++        prefix only for an unattached bridge preserves registry introspection
++        while making real conversions fail fast on an unknown or ambiguous
++        checkpoint layout.
++
+         Key differences from the MoE variant:
+         - Dense MLP: gate_proj + up_proj fused into linear_fc1, down_proj as linear_fc2
+         - Pre-MLP layernorm fused into mlp.linear_fc1 (not a separate pre_mlp_layernorm)
+         - No MoE router, routed expert MLPs, or shared expert mappings
+         """
+         mapping_list = []
+-
+-        mapping_list.extend(self._get_dense_lm_mappings(megatron_prefix=""))
++        hf_prefix = "model."
++        hf_pretrained = getattr(self, "hf_pretrained", None)
++        if hasattr(hf_pretrained, "state") and hasattr(hf_pretrained.state, "source"):
++            hf_keys = set(hf_pretrained.state.source.get_all_keys())
++            plain_embedding = "model.embed_tokens.weight" in hf_keys
++            nested_embedding = "model.language_model.embed_tokens.weight" in hf_keys
++            if plain_embedding == nested_embedding:
++                detected = [
++                    key
++                    for key in (
++                        "model.embed_tokens.weight",
++                        "model.language_model.embed_tokens.weight",
++                    )
++                    if key in hf_keys
++                ]
++                raise ValueError(
++                    "Cannot uniquely determine the Qwen3.5 dense language-model "
++                    f"weight prefix from checkpoint keys; detected={detected}."
++                )
++            if nested_embedding:
++                hf_prefix = "model.language_model."
++
++        mapping_list.extend(self._get_dense_lm_mappings(hf_prefix=hf_prefix, megatron_prefix=""))
+         mapping_list.extend(self._get_dense_mtp_mappings(megatron_prefix=""))
+         return MegatronMappingRegistry(*mapping_list)

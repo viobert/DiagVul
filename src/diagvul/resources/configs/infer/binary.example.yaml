@@ -1,0 +1,60 @@
+schema_version: diagvul.gptge-inference-run.v1
+task: binary_semantic
+run_id: ${DIAGVUL_RUN_ID}
+output_root: ${DIAGVUL_OUTPUT_ROOT}
+provider:
+  name: configured
+  wire_protocol: openai_chat_completions
+  base_url: ${DIAGVUL_API_BASE_URL}
+  api_key_env: DIAGVUL_API_KEY
+  model: ${DIAGVUL_INFERENCE_MODEL}
+  timeout_seconds: 180
+  max_concurrency: 4
+  max_attempts: 6
+  retry_base_seconds: 1.0
+  retry_max_seconds: 30.0
+dataset:
+  path: ${DIAGVUL_DATASET_PATH}
+  split: ${DIAGVUL_DATASET_SPLIT}
+  fingerprint: ${DIAGVUL_DATASET_FINGERPRINT}
+  rows: ${DIAGVUL_DATASET_ROWS}
+prompt:
+  path: prompts/infer/binary/semantic_label.yaml
+  sha256: 8755ba981e762b794b8b89b186b1221b98e73fc4328b8714a1b1d93b71f97eca
+  placeholder: '{{code}}'
+  transform: raw
+protocol:
+  reference_task_schema: diagvul.binary-task.v1
+  reference_strategy: diagvul.binary_terminal_branch_class_mass.v1
+  score_capability_policy: require_observed_label_branches_for_continuous_metrics
+  positive_label: VUL
+  negative_label: NOVUL
+  threshold: 0.5
+  generation:
+    n: 1
+    temperature: 0.0
+    top_p: 1.0
+    presence_penalty: 0.0
+    frequency_penalty: 0.0
+    max_completion_tokens: 16
+    reasoning_effort: none
+    logprobs: true
+    top_logprobs: 20
+evaluation:
+  profile: binary_vulnerability_primary_v1
+  decision_threshold: 0.5
+  fpr_targets:
+  - 0.01
+  - 0.05
+  ece_bins: 15
+reference_assets:
+- path: configs/infer/reference/binary/config/infer/tasks/binary_vulnerability_semantic_label.toml
+  sha256: 8a34e674a66fc24406c0178256d90febadecd7abc85fa94b46e0bd42836b9015
+- path: configs/infer/reference/binary/config/infer/prompts/binary_vulnerability_semantic_label_v2.toml
+  sha256: ac081f6945151841b8c986df8e5dfaeefa3e2a693619c16a67bc8f9438c48ec8
+- path: configs/infer/reference/binary/config/infer/recipes/binary_vulnerability_semantic_label.toml
+  sha256: 2b08de52a16ae283938f8c9399c7b23b6bf337777493b41d3278aab2f8747c16
+- path: configs/infer/reference/binary/config/eval/profiles/binary_vulnerability_v1.toml
+  sha256: 7872e1a3b5a953c210f08b9a4c708c101f76f3ae2449c635024298ad322bab83
+- path: configs/infer/reference/binary/config/eval/contracts/binary_vulnerability_semantic_label.toml
+  sha256: 5138fd17ea9984579a8ed7e078dcc2fd68f4224cbbbf04d492f8f12a3bb43b23

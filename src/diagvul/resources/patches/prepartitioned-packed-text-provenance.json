@@ -1,0 +1,118 @@
+{
+  "classification": "new_canary_compatibility_fix",
+  "default": false,
+  "dependencies": [
+    "Apply the existing recovered-source patches first.",
+    "Apply the separate Qwen output-processor patch to both new Bridge stage trees.",
+    "Apply these new Bridge and Core patches before creating either backend manifest.",
+    "Use an isolated Core copy shared by the two new stage trees; never modify a running or historical installation.",
+    "Apply the weights-only setup.py patch only to the separate stage-2 Bridge tree."
+  ],
+  "flag": "model.prepartitioned_packed_text",
+  "historical_equivalence_claim": false,
+  "historical_inventory": {
+    "path": "source-provenance.json",
+    "policy": "Unchanged recovered inventory; both new patches define explicitly different source trees.",
+    "sha256": "800813427388a3c743f26aa2268a6ea1a6304ee023eb57da028063b1b5c08129"
+  },
+  "name": "prepartitioned-packed-text",
+  "patches": {
+    "bridge": {
+      "files": {
+        "src/megatron/bridge/models/qwen_vl/modelling_qwen3_vl/attention.py": {
+          "after_sha256": "2d453fa0678ce1c3bcadd3bff266ce74886d0695cedeb37a519bdb5b175e1a70",
+          "before_sha256": "9c220acb715fff8e625b2722f0da9b4a1c4f0e8f18f312682dcc98ab9ebb1a92"
+        },
+        "src/megatron/bridge/models/qwen_vl/modelling_qwen3_vl/model.py": {
+          "after_sha256": "cec1ae8ecf77d5ae64d85e98a64ea32718e83b933792b385e161a05a86a1e29d",
+          "before_sha256": "5cd74bfa7b5ac3a94ef3e605b4287c0167b6d71a25848e5b5293505c58d06bef"
+        },
+        "src/megatron/bridge/models/qwen_vl/modelling_qwen3_vl/rope.py": {
+          "after_sha256": "306192a46a8132cda8d973382c453232b93b8905a44bf163c99cf01c8b4d1d61",
+          "before_sha256": "b22260f5cf8d50dc8c6d15c0ba6c83f03862a0780c792dd7a823a4ce6ce2e3a4"
+        },
+        "src/megatron/bridge/models/qwen_vl/qwen35_vl_provider.py": {
+          "after_sha256": "beedcf221bc1635baf3466e219cb94c786f97820af37cf68d35def460eb7c107",
+          "before_sha256": "a9ee9c2dfd9351992e5c4a2fa50971cea113cac56d56c5ec5d3d3a3a8e340b33"
+        }
+      },
+      "path": "megatron-bridge-v0.5.0-prepartitioned-packed-text.patch",
+      "sha256": "50558e303aa2712d3fc31f37ba8a663cae6037499d8d2d5dac8ace15b07e4a1c"
+    },
+    "core": {
+      "files": {
+        "megatron/core/models/common/embeddings/rope_utils.py": {
+          "after_sha256": "acaa84aa3999889393a2e1567aaf02f12d8568cdbbd7207df5a8e52651bae21f",
+          "before_sha256": "c350622b92f44382253b83941c2eb49bebf8cca0cf710406c7a695914ad0fc07"
+        }
+      },
+      "path": "megatron-core-core_v0.18.0-prepartitioned-packed-text.patch",
+      "sha256": "8e5b3e185615733d6ecfbf335fac473c61a817f7f880499531c1fddf78c223e3"
+    }
+  },
+  "schema_version": "diagvul.backend-compatibility-patch.v1",
+  "semantics": [
+    "The explicit dense Qwen3.5 text-only input mode consumes local tokens, labels, loss masks and positions already partitioned by the GPT packed-batch loader.",
+    "Preserve the original global cumulative sequence lengths and TP/CP process groups; reject incompatible shapes, vision/inference payloads, PP/SP/MTP modes, and modality tokens.",
+    "Temporarily set Qwen rotary is_thd_format during its language forward so the existing local positions are not partitioned again.",
+    "Only the pointwise rotary operator reinterprets local THD as batch-one SBHD for TE fused rotation; attention and GDN still use global THD boundaries and the real CP group.",
+    "Qwen3VLSelfAttention forwards its actual pg_collection.cp to Bridge absolute rotary; only the explicit profile routes to the shared Core dispatcher, retaining the optional FP32 rotation cast and the original default VL path.",
+    "Do not reconstruct positions with arange, gather tokens/labels, change cutoff/parallelism, disable fusion, or relax GDN validation."
+  ],
+  "test_fixtures": {
+    "bridge_absolute_rope.py.txt": {
+      "content": "Licensed original upstream source excerpt; no algorithm changes.",
+      "sha256": "d9d5504fd41190f813574a17041ad83b290edc0e98128ed23007e7b88c47bb7a",
+      "source_file": "src/megatron/bridge/models/qwen_vl/modelling_qwen3_vl/rope.py",
+      "source_file_sha256": "b22260f5cf8d50dc8c6d15c0ba6c83f03862a0780c792dd7a823a4ce6ce2e3a4"
+    },
+    "bridge_attention_forward.py.txt": {
+      "content": "Licensed original upstream source excerpt; no algorithm changes.",
+      "sha256": "2c9104c8143fc1591683fbf28dc58240556f1a4d6a1000ccb1bbfd5a555eeb2f",
+      "source_file": "src/megatron/bridge/models/qwen_vl/modelling_qwen3_vl/attention.py",
+      "source_file_sha256": "9c220acb715fff8e625b2722f0da9b4a1c4f0e8f18f312682dcc98ab9ebb1a92"
+    },
+    "bridge_model_forward.py.txt": {
+      "content": "Licensed original upstream source excerpt; no algorithm changes.",
+      "sha256": "c8f99bcc0e0745fc0faa8ebf584efb69eeb814f0099d02d2353b55835e1c0c6c"
+    },
+    "bridge_provider_fields.py.txt": {
+      "content": "Licensed original upstream source excerpt; no algorithm changes.",
+      "sha256": "9484a65f5400dd73efdddfd6e842b378cf7d77b3d0251436c2686f1ab98cff80"
+    },
+    "core_rope_dispatch.py.txt": {
+      "content": "Licensed original upstream source excerpt; no algorithm changes.",
+      "sha256": "fdb758bb06c2a62ef74f4c125c11b7b2d355102719c690ef737140fd1e40c66d"
+    },
+    "qwen_rope_methods.py.txt": {
+      "content": "Licensed original upstream source excerpt; no algorithm changes.",
+      "sha256": "34a12a37388ca40855277905a48946d3d5ba4f6bf223bc66d7c801bf984dd04c"
+    },
+    "te_rope_reference.py.txt": {
+      "content": "Unmodified Transformer Engine 2.16.0 CPU reference functions; original copyright retained.",
+      "license_file": "LICENSE.transformer-engine",
+      "license_sha256": "bea1b4266f1499fa4bbb16d6e7577e6b5b53d1ef010835a9d460876022cc8722",
+      "sha256": "2e5a2a833ec8872a639a3ef5376dbc765d9494ad93640c177ba0c12b8734a415",
+      "source_file_sha256": "86d7e3f83e7a643ece8634f11d4a055924d7cc300b6b0dadc167ae0efc820e71"
+    }
+  },
+  "upstream": {
+    "bridge": {
+      "commit": "fcbb6031103d0ca845c1a54d4fee55ecfcca17b6",
+      "license_file": "LICENSE.megatron-bridge",
+      "repository": "https://github.com/NVIDIA-NeMo/Megatron-Bridge"
+    },
+    "core": {
+      "commit": "ba7b5ebce12af60627a80985792a1449ce45f46c",
+      "license_file": "LICENSE.megatron-core",
+      "repository": "https://github.com/NVIDIA/Megatron-LM"
+    }
+  },
+  "validation_scope": "Zero-fuzz application and CPU reference/interface tests, including the actual Qwen attention -> Bridge absolute rotary -> Core fused dispatcher call chain; actual CUDA kernel and distributed lifecycle results are separate run receipts.",
+  "verification": {
+    "cpu_cases": "FP32/BF16, interleaved/non-interleaved, optional FP32 rotation, partial/full rotary, four mirrored per-segment CP shards, first segment shorter than next, trailing padding positions zero, positions above 100000 and nonuniform weighted-loss gradients.",
+    "cpu_chain": "Original Qwen attention forward -> patched Bridge absolute rotary -> patched Core dispatch -> original Transformer Engine CPU reference; query/key, output gate, CP-group identity and padded boundaries preserved.",
+    "full_source_application": "Exact official full-file before hashes; zero-fuzz, zero-offset patch application; all after hashes and Python syntax verified.",
+    "gpu_acceptance_claim": false
+  }
+}

@@ -1,0 +1,87 @@
+{
+  "dataset": "DiagVul",
+  "split": "train",
+  "train_rows": 111160,
+  "train_id_project_label_sha256": "e7745d988f7874ed5e06c0bd34dcbf49252789036c7d41da59911e9403aac7f4",
+  "sampling_seed": 42,
+  "selections": {
+    "balanced": {
+      "file": "balanced-train-ids.txt",
+      "rows": 22824,
+      "vulnerable": 11412,
+      "non_vulnerable": 11412,
+      "sha256": "2b25110bad919887a24675790c75b944f8dc32f4d44a2947d8fb6357749ad75e"
+    },
+    "historical_retained": {
+      "file": "historical-retained-train-ids.txt",
+      "rows": 22827,
+      "vulnerable": 11412,
+      "non_vulnerable": 11415,
+      "sha256": "24540112a44c571358b993dd2da6a32c3744b764dee12c4032b7968d0c57cdbf"
+    }
+  },
+  "shared_rows": 13049,
+  "settings": {
+    "epochs_per_stage_at_evaluation": 2,
+    "stage_one_peak_learning_rate": 0.0001,
+    "stage_two_peak_learning_rate": 0.00005,
+    "precision": "BF16",
+    "token_budget": 114064,
+    "gpu_count": 8,
+    "lora_rank": 16,
+    "lora_alpha": 32,
+    "lora_dropout": 0.05
+  },
+  "historical_runs": [
+    {
+      "model": "Qwen3.5-9B",
+      "stage_one_rows": 111163,
+      "stage_two_rows": 22830,
+      "stage_two_vulnerable": 11415,
+      "stage_two_non_vulnerable": 11415,
+      "stage_two_optimizer_steps": 510,
+      "stage_two_warmup_steps": 15,
+      "stage_two_packs_per_epoch": 510,
+      "stage_two_global_batch_packs": 2,
+      "stage_two_scheduler": "cosine",
+      "stage_two_public_intersection": "historical_retained",
+      "comparisons": [
+        {
+          "stage_one": "Label only",
+          "stage_one_checkpoint_step": 944,
+          "stage_two": "Label only"
+        },
+        {
+          "stage_one": "Label only",
+          "stage_one_checkpoint_step": 944,
+          "stage_two": "FG w/o Expl."
+        },
+        {
+          "stage_one": "FG w/ Expl.",
+          "stage_one_checkpoint_step": 2062,
+          "stage_two": "FG w/o Expl.",
+          "name": "DiagVul-FT"
+        }
+      ]
+    },
+    {
+      "model": "Llama-3.1-8B",
+      "stage_one_rows": 111160,
+      "stage_two_rows": 22827,
+      "stage_two_vulnerable": 11412,
+      "stage_two_non_vulnerable": 11415,
+      "stage_two_optimizer_steps": 426,
+      "stage_two_warmup_steps": 13,
+      "stage_two_packs_per_epoch": 426,
+      "stage_two_public_intersection": "historical_retained",
+      "comparisons": [
+        {
+          "stage_one": "FG w/ Expl.",
+          "stage_one_checkpoint_step": 1807,
+          "stage_two": "FG w/o Expl.",
+          "name": "DiagVul-FT"
+        }
+      ]
+    }
+  ]
+}

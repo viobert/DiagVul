@@ -1,0 +1,32 @@
+{
+  "schema_version": "diagvul.megatron-run.v1",
+  "experiment": "rich",
+  "run_dir": "/ABSOLUTE/NEW_RUN",
+  "python_executable": "/ABSOLUTE/TRAIN_ENV/bin/python",
+  "model_root": "/ABSOLUTE/MODEL",
+  "devices": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+  ],
+  "master_port": 29501,
+  "backend_manifest": "/ABSOLUTE/LOCAL/backend_manifest.json",
+  "backend_manifest_sha256": "REPLACE_WITH_SHA256",
+  "model_manifest": "/ABSOLUTE/LOCAL/model_manifest.json",
+  "model_manifest_sha256": "REPLACE_WITH_SHA256",
+  "dataset_manifest": "/ABSOLUTE/LOCAL/dataset_manifest.json",
+  "dataset_manifest_sha256": "REPLACE_WITH_SHA256",
+  "packed_manifest": "/ABSOLUTE/LOCAL/packed_manifest.json",
+  "packed_manifest_sha256": "REPLACE_WITH_SHA256",
+  "converted_base_manifest": "/ABSOLUTE/LOCAL/converted_base_manifest.json",
+  "converted_base_manifest_sha256": "REPLACE_WITH_SHA256",
+  "extra_config": "/ABSOLUTE/LOCAL/extra_config.json",
+  "extra_config_sha256": "REPLACE_WITH_SHA256",
+  "training_config": "/ABSOLUTE/LOCAL/training_config.yaml",
+  "training_config_sha256": "REPLACE_WITH_SHA256"
+}

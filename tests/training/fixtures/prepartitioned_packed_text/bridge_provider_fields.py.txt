@@ -1,0 +1,41 @@
+# Copyright (c) 2026, NVIDIA CORPORATION.  All rights reserved.
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+@dataclass
+class Qwen35VLModelProvider(GPTModelProvider):
+    """
+    Model provider for Qwen3.5 VL Dense (Vision-Language) Models.
+
+    Qwen3.5 dense combines a hybrid GDN (Gated DeltaNet) + Gated Attention language
+    model architecture with a vision encoder (similar to Qwen3-VL) and a standard
+    dense MLP (no Mixture of Experts).
+
+    Key Architecture Details (27B):
+    - 64 layers: 16 groups x (3 GDN + 1 Attention)
+    - Hidden dim: 5120, Intermediate dim: 17408
+    - GDN: 16 QK heads, 48 V heads, head_dim=128
+    - Gated Attention: 24 Q heads, 4 KV heads, head_dim=256
+    - Vision: depth=27, hidden=1152, no deepstack
+    - mRoPE with sections [11, 11, 10], rope_theta=10,000,000
+    - partial_rotary_factor=0.25
+    """
+
+    modality_keys: ClassVar[dict[str, str]] = {_IMAGES_MODALITY_KEY: _QWEN_VISUAL_ENCODER_KEY}
+
+    # =========================================================================
+    # Hybrid Architecture (Qwen3-Next style)
+    # =========================================================================
+    transformer_layer_spec: ModuleSpec | Callable[["GPTModelProvider"], ModuleSpec] = (
+        get_transformer_block_with_experimental_attention_variant_spec
+    )

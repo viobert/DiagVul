@@ -1,0 +1,71 @@
+# Paper fixed-reference evaluation; use the same reviewed ledger for every model.
+# All values refer to external frozen artifacts, never to bundled real samples.
+schema_version: diagvul.gptge-inference-run.v1
+task: structured_vulnerability
+run_id: ${DIAGVUL_RUN_ID}
+output_root: ${DIAGVUL_OUTPUT_ROOT}
+provider:
+  name: configured
+  wire_protocol: openai_chat_completions
+  base_url: ${DIAGVUL_API_BASE_URL}
+  api_key_env: DIAGVUL_API_KEY
+  model: ${DIAGVUL_INFERENCE_MODEL}
+  timeout_seconds: 300
+  max_concurrency: 4
+  max_attempts: 6
+  retry_base_seconds: 1.0
+  retry_max_seconds: 30.0
+dataset:
+  path: ${DIAGVUL_DATASET_PATH}
+  split: ${DIAGVUL_DATASET_SPLIT}
+  fingerprint: ${DIAGVUL_DATASET_FINGERPRINT}
+  rows: ${DIAGVUL_DATASET_ROWS}
+cohort_manifest:
+  path: ${DIAGVUL_COHORT_PATH}
+  sha256: ${DIAGVUL_COHORT_SHA256}
+  cohort: main
+prompt:
+  path: prompts/infer/structured_vulnerability/single_issue.yaml
+  sha256: edbfa6b3ccfc2269e004aab7ad44133001c531a655226b060206183f7fe65cc0
+  placeholder: '{{code}}'
+  transform: line_numbered_unpadded
+correction_prompt:
+  path: prompts/infer/structured_vulnerability/corrective_retry.yaml
+  sha256: bb8ada7d9ce460409937dfdeb36e26c68892b70760cca08e3db031f0146b1013
+  placeholder: '{{validation_errors}}'
+  transform: raw
+protocol:
+  reference_task_schema: diagvul.structured-vulnerability-task.v1
+  reference_strategy: diagvul.structured_vulnerability_single_json_generation.v1
+  reference_schema_sha256: 8f5bb43d54b1bc60143bda13506f8fbe5ed629a4e5e0d686731b21876933a886
+  wire_schema_projection: remove_root_oneOf_for_openai_subset
+  max_protocol_corrections: 1
+  generation:
+    n: 1
+    temperature: 0.0
+    top_p: 1.0
+    presence_penalty: 0.0
+    frequency_penalty: 0.0
+    max_completion_tokens: 2048
+    reasoning_effort: none
+    logprobs: false
+evaluation:
+  profile: structured_vulnerability_fixed_reference_v1
+  cwe_graph_path: configs/infer/eval/resources/cwe_4_20_view_1000_childof.json
+  cwe_graph_sha256: bd04db1f0dbfa7b36f75a4e34e01fe88b0cf8c6f823933dc0e63a0562fa35eb5
+  fixed_references:
+    ledger_path: ${DIAGVUL_REFERENCE_LEDGER_PATH}
+    ledger_sha256: ${DIAGVUL_REFERENCE_LEDGER_SHA256}
+    ground_truth_path: ${DIAGVUL_REFERENCE_GOLD_PATH}
+    ground_truth_sha256: ${DIAGVUL_REFERENCE_GOLD_SHA256}
+reference_assets:
+- path: configs/infer/reference/structured/config/infer/tasks/structured_vulnerability_single_issue.toml
+  sha256: 812f0c48b33d6ca2b9322717db15ac5f256a8d7c77235365ed9497da1c174552
+- path: configs/infer/reference/structured/config/infer/prompts/structured_vulnerability_single_issue_v1.toml
+  sha256: e43d8194032456b74d17ad4e585d08ccfcd9488c9fb662878c86fc21850c3e9c
+- path: configs/infer/reference/structured/config/infer/prompts/structured_vulnerability_corrective_retry_v1.toml
+  sha256: da0bff73ad0cbb747728124b56abe8b90754e0442a322d8e817724a69b02de34
+- path: configs/infer/reference/structured/config/infer/recipes/structured_vulnerability_single_issue.toml
+  sha256: 16a5135d4bd39e4b4f403efa6a76cab31b0f6393cd87ffae0cc3fb15692a3e72
+- path: configs/infer/reference/structured/config/eval/contracts/structured_vulnerability_single_issue.toml
+  sha256: a7b3aae656c8c62a6ff1ba07cb8687a3e1f320bf270bc4ae7318880f234ebe75

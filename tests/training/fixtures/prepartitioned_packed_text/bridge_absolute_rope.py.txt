@@ -1,0 +1,94 @@
+# Test fixture: unmodified upstream source excerpt from NVIDIA-NeMo/Megatron-Bridge
+# Commit fcbb6031103d0ca845c1a54d4fee55ecfcca17b6.
+# License: src/diagvul/resources/patches/LICENSE.megatron-bridge.
+# Copyright (c) 2025, NVIDIA CORPORATION.  All rights reserved.
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+
+from typing import List, Optional
+
+import torch
+import torch.nn as nn
+from megatron.core.inference.contexts import BaseInferenceContext
+from megatron.core.models.common.embeddings.rope_utils import (
+    _apply_rotary_pos_emb_bshd,
+    get_pos_emb_on_this_cp_rank,
+)
+from megatron.core.packed_seq_params import PackedSeqParams
+from megatron.core.transformer.transformer_block import TransformerBlock
+from megatron.core.transformer.transformer_config import TransformerConfig
+from megatron.core.utils import deprecate_inference_params
+from torch import Tensor
+
+from megatron.bridge.models.qwen_vl.modelling_qwen3_vl.transformer_config import Qwen3VLTransformerConfig
+
+def apply_rotary_pos_emb_thd_absolute(
+    t: Tensor, cu_seqlens: Tensor, freqs: Tensor, rotary_interleaved: bool = False
+) -> Tensor:
+    """A baseline implementation of applying RoPE for `thd` format.
+
+    Args:
+        t (Tensor): Input tensor T is of shape [t, h, d]
+        cu_seqlens(Tensor):  Cumulative sum of sequence lengths in a batch for `t`,
+        with shape [b + 1] and dtype torch.int32. Currently unused but kept for API consistency.
+        freqs (Tensor): Rotary Positional embedding tensor freq is of shape [max_s, 1, 1, d]
+
+    Returns:
+        Tensor: Shape [t, h, d]. The input tensor after applying RoPE.
+    """
+    return _apply_rotary_pos_emb_bshd(t[:, None], freqs, rotary_interleaved=rotary_interleaved).squeeze(1)
+
+
+def apply_rotary_pos_emb_absolute(
+    t: Tensor,
+    freqs: Tensor,
+    config: Qwen3VLTransformerConfig,
+    cu_seqlens: Optional[Tensor] = None,
+):
+    """
+    Reroute to the appropriate apply_rotary_pos_emb function depending on
+    bshd (conventional) / thd (packed seq) format
+
+    In Qwen3-VL, the shape of freqs is (seq_length, bs, 1, 2 * dim) instead of [max_seqlen, 1, 1, 2 * dim]
+    """
+    # Fused RoPE (TE kernels) is not supported for Qwen3-VL / Qwen3.5-VL because:
+    # 1. This function uses per-token absolute freqs with shape (seq_len, bs, 1, 2*dim),
+    #    which differs from the standard mcore format (max_seqlen, 1, 1, 2*dim).
+    #    TE's fused_apply_rotary_pos_emb / fused_apply_rotary_pos_emb_thd expect the
+    #    standard format and would produce incorrect results with absolute freqs.
+    # 2. Qwen3VLSelfAttention calls this function directly, bypassing the mcore
+    #    apply_rotary_pos_emb() dispatcher that routes to fused kernels.
+    # 3. validate_rope_fusion_compatibility() already blocks fusion for mrope models
+    #    (position_embedding_type='mrope'), so provide() resets the flag to False.
+    #    This assert is a safety net in case the flag is forced on after provide().
+    assert not config.apply_rope_fusion, (
+        "apply_rope_fusion is not supported for Qwen3-VL / Qwen3.5-VL models. "
+        "This code path uses per-token absolute positional frequencies that are incompatible "
+        "with TE's fused RoPE kernels. Setting apply_rope_fusion=True would not actually "
+        "enable fusion (Qwen3VLSelfAttention bypasses the fused dispatch), but the flag "
+        "must remain False to avoid misleading configuration state."
+    )
+    orig_t_dtype = t.dtype
+    if config.apply_rotary_pos_emb_in_fp32:
+        t = t.float()
+
+    if cu_seqlens is None:
+        result = _apply_rotary_pos_emb_bshd(t, freqs, rotary_interleaved=config.rotary_interleaved)
+    else:
+        result = apply_rotary_pos_emb_thd_absolute(t, cu_seqlens, freqs, rotary_interleaved=config.rotary_interleaved)
+
+    if config.apply_rotary_pos_emb_in_fp32:
+        result = result.to(orig_t_dtype)
+
+    return result

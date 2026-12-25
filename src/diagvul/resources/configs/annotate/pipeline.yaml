@@ -1,0 +1,44 @@
+dataset:
+  input_path: ${DIAGVUL_ANNOTATION_INPUT}
+  output_root: ${DIAGVUL_ANNOTATION_OUTPUT}
+model_catalog_path: configs/annotate/models.yaml
+agent_models:
+  code_evidence_checker: minimax
+  context_evidence_checker: kimi
+  evidence_reviewer: terra
+  line_localizer: minimax
+  patch_generator: kimi
+  repair_reviewer: terra
+  cwe_candidate_validator: kimi
+  security_profiler: kimi
+  security_verifier: kimi
+cwe:
+  config_path: configs/annotate/cwe/retrieval.yaml
+runtime:
+  nonvul_assessment_mode: independent_full
+  shard_size: 1000
+  max_workers: 4
+  node_timeout_seconds: 1200
+  circuit_breaker:
+    min_processed: 100
+    consecutive_errors: 100
+    signature_errors: 10
+    signature_error_rate: 0.05
+    total_error_rate: 0.15
+observability:
+  enabled: true
+  log_dir: logs/annotation
+  log_progress_seconds: 60
+  status_update_seconds: 15
+  rate_window_seconds: 300
+  eta_min_completed_samples: 20
+  error_message_max_chars: 300
+  terminal:
+    enabled: true
+    mode: auto
+    refresh_per_second: 4
+    bar_width: 24
+  files:
+    text_log_enabled: true
+    status_json_enabled: true
+    static_progress_bar_enabled: true

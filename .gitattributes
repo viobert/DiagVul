@@ -1,0 +1,10 @@
+# Unified diff context markers and upstream license bytes must remain exact.
+src/diagvul/resources/patches/*.patch whitespace=-blank-at-eol
+src/diagvul/resources/patches/LICENSE.megatron-core whitespace=-blank-at-eol
+src/diagvul/resources/patches/LICENSE.transformer-engine whitespace=-blank-at-eof
+docs/selection/*-ids.txt text eol=lf
+docs/dataset.sha256 text eol=lf
+docs/dataset.md text eol=lf
+docs/reference/issues.csv text eol=lf
+# Prompt whitespace is part of the input to the reranker.
+src/diagvul/resources/prompts/annotate/qwen3_reranker_chat_template.jinja whitespace=-blank-at-eof

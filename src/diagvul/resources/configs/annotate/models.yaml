@@ -1,0 +1,90 @@
+# Paper annotation setup: Kimi K2.7 Code, MiniMax M3, GPT-5.6 Terra.
+# Supply exact provider model identifiers through ignored local configuration.
+providers:
+  kimi:
+    kind: openai_compatible
+    base_url: ${DIAGVUL_KIMI_BASE_URL}
+    api_key_env: DIAGVUL_KIMI_API_KEY
+  minimax:
+    kind: openai_compatible
+    base_url: ${DIAGVUL_MINIMAX_BASE_URL}
+    api_key_env: DIAGVUL_MINIMAX_API_KEY
+  terra:
+    kind: openai_compatible
+    base_url: ${DIAGVUL_TERRA_BASE_URL}
+    api_key_env: DIAGVUL_TERRA_API_KEY
+models:
+  kimi:
+    kind: llm
+    request_timeout_seconds: 300
+    transport_retries: 1
+    max_concurrency: 4
+    max_tokens: 24576
+    tool_calling: false
+    structured_output: &id001
+      strategy: prompt_json
+      max_attempts: 3
+    provider: kimi
+    model: ${DIAGVUL_KIMI_MODEL}
+  minimax:
+    kind: llm
+    request_timeout_seconds: 300
+    transport_retries: 1
+    max_concurrency: 4
+    max_tokens: 24576
+    tool_calling: false
+    structured_output: *id001
+    provider: minimax
+    model: ${DIAGVUL_MINIMAX_MODEL}
+    temperature: 0.2
+  terra:
+    kind: llm
+    request_timeout_seconds: 300
+    transport_retries: 1
+    max_concurrency: 4
+    max_tokens: 24576
+    tool_calling: false
+    structured_output: *id001
+    provider: terra
+    model: ${DIAGVUL_TERRA_MODEL}
+    temperature: 0.2
+  cwe-embedding:
+    kind: embedding
+    provider: vllm
+    model: Qwen3-Embedding-0.6B
+    base_url: http://127.0.0.1:18081
+    model_path: ${DIAGVUL_MODEL_ROOT}/Qwen3-Embedding-0.6B
+    dimensions: 1024
+    normalize: true
+    batch_size: 32
+    max_in_flight: 8
+    timeout: 120
+    max_retries: 2
+    retry_backoff_seconds: 0.5
+    service:
+      gpu: 0
+      port: 18081
+      max_model_len: 8192
+      gpu_memory_utilization: 0.35
+  cwe-reranker:
+    kind: reranker
+    provider: vllm
+    model: Qwen3-Reranker-4B
+    base_url: http://127.0.0.1:18082
+    model_path: ${DIAGVUL_MODEL_ROOT}/Qwen3-Reranker-4B
+    batch_size: 8
+    max_in_flight: 4
+    timeout: 180
+    max_retries: 2
+    retry_backoff_seconds: 0.5
+    hf_overrides:
+      method: from_2_way_softmax
+      classifier_from_token:
+      - 'no'
+      - 'yes'
+    service:
+      gpu: 1
+      port: 18082
+      max_model_len: 8192
+      gpu_memory_utilization: 0.75
+      chat_template: prompts/annotate/qwen3_reranker_chat_template.jinja

@@ -1,0 +1,46 @@
+method: retrieval
+version: "4.20"
+view_id: "1000"
+xml_path: cwe_data/cwe_4.20/cwe_v4.20.xml
+artifacts_dir: cwe_data/cwe_4.20/retrieval
+
+query:
+  max_issues_per_sample: 8
+  include_code_snippet: false
+  root_role_fallback: error
+
+lexical:
+  tokenizer: simple
+  top_k: 50
+
+embedding:
+  profile: cwe-embedding
+  query_instruction: "Given source-code vulnerability evidence about a concrete root cause and dangerous operation, retrieve the most relevant CWE weakness definitions for classification."
+  top_k: 50
+
+rrf:
+  k: 60
+  candidate_limit: 120
+
+graph:
+  directions:
+    - parents
+    - children
+  hops: 1
+  decay: 0.9
+  source_top_k: 20
+  candidate_limit: 120
+
+reranker:
+  profile: cwe-reranker
+  instruction: "Given source-code vulnerability evidence about a concrete root cause and dangerous operation, determine whether the document is an appropriate and sufficiently specific CWE weakness classification."
+  pool_k: 80
+  top_k: 20
+
+validator:
+  prompt_path: prompts/annotate/cwe_candidate_validator.md
+  top_k: 20
+  max_rejected_alternatives: 3
+
+runtime:
+  queue_timeout: 120

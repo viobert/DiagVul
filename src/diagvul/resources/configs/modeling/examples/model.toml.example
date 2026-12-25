@@ -1,0 +1,15 @@
+# Record the exact local model revision and a verified file manifest.
+schema_version = "diagvul.inference-model.v1"
+name = "REPLACE_MODEL_NAME"
+relative_directory = "REPLACE_MODEL_DIRECTORY"
+tokenizer_relative_directory = "REPLACE_MODEL_DIRECTORY"
+served_model_name = "REPLACE_SERVED_NAME"
+model_revision = "REPLACE_IMMUTABLE_REVISION"
+tokenizer_revision = "REPLACE_IMMUTABLE_REVISION"
+manifest_path = "configs/modeling/local/model.manifest.json"
+manifest_sha256 = "REPLACE_SHA256"
+local_files_only = true
+trust_remote_code = false
+
+[chat_template_kwargs]
+enable_thinking = false

@@ -1,0 +1,72 @@
+{
+  "components": {
+    "llamafactory": {
+      "root": "/ABSOLUTE/BACKEND/llamafactory",
+      "module": "llamafactory",
+      "import_root": "src",
+      "includes": [
+        "src",
+        "LICENSE"
+      ],
+      "license_files": [
+        "LICENSE"
+      ],
+      "source": {
+        "git_commit": "REPLACE_WITH_PINNED_COMMIT",
+        "acquisition": "REPLACE_WITH_OFFICIAL_SOURCE"
+      }
+    },
+    "megatron_bridge": {
+      "root": "/ABSOLUTE/BACKEND/megatron_bridge",
+      "module": "megatron.bridge",
+      "import_root": "src",
+      "includes": [
+        "src",
+        "LICENSE"
+      ],
+      "license_files": [
+        "LICENSE"
+      ],
+      "source": {
+        "git_commit": "REPLACE_WITH_PINNED_COMMIT",
+        "acquisition": "REPLACE_WITH_OFFICIAL_SOURCE"
+      }
+    },
+    "megatron_core": {
+      "root": "/ABSOLUTE/BACKEND/megatron_core",
+      "module": "megatron.core",
+      "import_root": ".",
+      "includes": [
+        "megatron",
+        "LICENSE"
+      ],
+      "license_files": [
+        "LICENSE"
+      ],
+      "source": {
+        "git_commit": "REPLACE_WITH_PINNED_COMMIT",
+        "acquisition": "REPLACE_WITH_OFFICIAL_SOURCE"
+      }
+    }
+  },
+  "packages": [
+    "torch",
+    "transformers",
+    "datasets",
+    "accelerate",
+    "peft",
+    "llamafactory",
+    "megatron-bridge",
+    "megatron-core",
+    "numpy",
+    "PyYAML",
+    "safetensors",
+    "transformer-engine",
+    "transformer-engine-torch",
+    "transformer-engine-cu12",
+    "flash-attn",
+    "triton",
+    "fla-core",
+    "flash-linear-attention"
+  ]
+}

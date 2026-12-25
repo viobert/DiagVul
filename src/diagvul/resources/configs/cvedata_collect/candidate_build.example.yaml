@@ -1,0 +1,19 @@
+schema_version: cvedata_collect.candidate_build.config.v1
+
+# Offline-only input. The build verifies the immutable logical rollup and the
+# acquisition evidence referenced by it; it does not contact upstream services.
+data_root: "${DIAGVUL_DATA_ROOT}/DiagVul/fresh_cve"
+rollup_collection_id: cve_20250101_20260801_20260826_logical
+
+# Strict UTC half-open interval: start is included and end is excluded.
+date_start: "2026-02-01T00:00:00Z"
+date_end: "2026-08-01T00:00:00Z"
+
+tokenizer_name: gpt2
+max_src_tokens: 12000
+
+# Select up to seven same-fix-file nonvul function candidates per CVE. Five is
+# an audit target only; a CVE with fewer eligible functions is never padded.
+nonvul_per_cve: 7
+nonvul_target_min: 5
+max_workers: 16

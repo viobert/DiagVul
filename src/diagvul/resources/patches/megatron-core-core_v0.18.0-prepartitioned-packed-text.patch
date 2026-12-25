@@ -1,0 +1,31 @@
+--- a/megatron/core/models/common/embeddings/rope_utils.py
++++ b/megatron/core/models/common/embeddings/rope_utils.py
+@@ -264,6 +264,28 @@
+     # Keep for backward compatibility. Will deprecate in the future.
+     if cp_group is None:
+         cp_group = parallel_state.get_context_parallel_group()
++
++    prepartitioned = getattr(config, "prepartitioned_packed_text", False)
++    if type(prepartitioned) is not bool:
++        raise ValueError("prepartitioned_packed_text must be an explicit boolean")
++    if prepartitioned:
++        # This is a pointwise rotation of already aligned local tokens/frequencies.
++        # Attention/GDN retain their original THD metadata and CP process group.
++        if (not config.apply_rope_fusion or config.multi_latent_attention or mscale != 1.0
++                or t.ndim != 3 or freqs.ndim != 4 or freqs.shape[1:3] != (1, 1)
++                or freqs.shape[0] != t.shape[0] or freqs.shape[-1] > t.shape[-1]
++                or freqs.shape[-1] % 2 != 0 or cu_seqlens is None):
++            raise ValueError("Prepartitioned text RoPE requires fused, aligned local THD tokens and absolute frequencies")
++        if (cu_seqlens.ndim != 1 or cu_seqlens.numel() < 2 or cu_seqlens[0].item() != 0
++                or cu_seqlens[-1].item() != t.shape[0] * cp_group.size()
++                or ((cu_seqlens[1:] - cu_seqlens[:-1]) <= 0).any()
++                or ((cu_seqlens[1:] - cu_seqlens[:-1]) % (2 * cp_group.size()) != 0).any()):
++            raise ValueError("Prepartitioned text RoPE must retain the exact global THD/CP boundaries")
++        if fused_apply_rotary_pos_emb is None:
++            raise RuntimeError("Prepartitioned text requires the explicit TE fused SBHD RoPE operator")
++        return fused_apply_rotary_pos_emb(
++            t.unsqueeze(1), freqs, interleaved=config.rotary_interleaved
++        ).squeeze(1)
+ 
+     if config.apply_rope_fusion:
+         if cu_seqlens is None:

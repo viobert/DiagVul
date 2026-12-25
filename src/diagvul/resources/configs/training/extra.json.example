@@ -1,0 +1,19 @@
+{
+  "model.attention_backend": "flash",
+  "model.mtp_num_layers": null,
+  "model.mtp_loss_scaling_factor": 0.0,
+  "peft.target_modules": [
+    "linear_qkv",
+    "linear_proj",
+    "linear_fc1",
+    "linear_fc2",
+    "in_proj",
+    "out_proj"
+  ],
+  "peft.dropout": 0.05,
+  "dataset.packed_sequence_specs.num_tokenizer_workers": 1,
+  "dataset.packed_sequence_specs.packed_train_data_path": "/ABSOLUTE/PACKED/training.parquet",
+  "dataset.packed_sequence_specs.packed_metadata_path": "/ABSOLUTE/PACKED/metadata.json",
+  "model.gradient_accumulation_fusion": false,
+  "model.prepartitioned_packed_text": true
+}

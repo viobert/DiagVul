@@ -1,0 +1,65 @@
+{
+  "application": [
+    "Reconstruct the recovered Bridge source first. Its text_model.py is unchanged from this official before hash.",
+    "Apply this separate compatibility patch to both new stage-1 and stage-2 Bridge trees before creating their backend manifests.",
+    "Apply the existing weights-only setup.py warm-start patch only to the separate stage-2 tree.",
+    "Never patch an existing run or rewrite its source inventory."
+  ],
+  "classification": "new_canary_compatibility_fix",
+  "historical_equivalence_claim": false,
+  "historical_inventory": {
+    "path": "source-provenance.json",
+    "policy": "Unmodified recovered inventory; the compatibility target hash is an explicit new source revision.",
+    "sha256": "800813427388a3c743f26aa2268a6ea1a6304ee023eb57da028063b1b5c08129"
+  },
+  "name": "qwen-output-processor",
+  "parent_api": {
+    "commit": "ba7b5ebce12af60627a80985792a1449ce45f46c",
+    "license_file": "LICENSE.megatron-core",
+    "license_sha256": "39f1df137a306d31698db206063f462b69c19e536f012db09a66997ad2cb96f0",
+    "method": "GPTModel._postprocess",
+    "path": "megatron/core/models/gpt/gpt_model.py",
+    "repository": "https://github.com/NVIDIA/Megatron-LM",
+    "sha256": "6142aa14aac0b34926ac559d85bfc620c6df651063f0110d4694566f8a0ed231",
+    "source_lines": [
+      600,
+      767
+    ],
+    "tag": "core_v0.18.0"
+  },
+  "patch": {
+    "apply": "patch --batch --fuzz=0 --forward -p1",
+    "path": "megatron-bridge-v0.5.0-qwen-output-processor.patch",
+    "sha256": "fd7493057efd0bc8c3895e5291c835e7e695fcd0a49b6d795781000e51e90ae7"
+  },
+  "problem": "LLaMA-Factory supervised-token-only SFT supplies output_processor, but Bridge Qwen3VLGPTModel.forward omits the Core GPTModel output hook interface.",
+  "schema_version": "diagvul.backend-compatibility-patch.v1",
+  "semantics": [
+    "Accept output_processor and output_processor_context as explicit keyword-only arguments.",
+    "Pass both unchanged to the inherited GPTModel._postprocess after the existing Qwen decoder/deepstack path.",
+    "None retains the inherited default vocabulary projection and loss behavior.",
+    "Do not discard unknown keywords, disable supervised-token-only loss, or substitute the parent forward for the Qwen decoder."
+  ],
+  "test_fixtures": {
+    "bridge_text_model.py.txt": {
+      "content": "Complete unmodified official Bridge file; original Apache-2.0 header retained.",
+      "sha256": "4da0fac9ab9c521396b4ffad69a9d9eb5c014c1e4d3b788099ce41295a9acbf6"
+    },
+    "core_postprocess.py.txt": {
+      "content": "Complete official Core method, dedented; original BSD-3-Clause notice and disclaimer retained.",
+      "method_sha256": "07baa135dd28bad0a7d2d9b5f040948f7d5f7885548e52eda88d04e268a39cde",
+      "sha256": "351277d482e10cf4557d911ff2f560e58c0fc55463f964670452720a9c421a6f"
+    }
+  },
+  "upstream": {
+    "after_sha256": "91e402d5c2ef643e25e1fcdd256302f72812895b7bea96fe23eeb3269a819aac",
+    "before_sha256": "4da0fac9ab9c521396b4ffad69a9d9eb5c014c1e4d3b788099ce41295a9acbf6",
+    "commit": "fcbb6031103d0ca845c1a54d4fee55ecfcca17b6",
+    "license_file": "LICENSE.megatron-bridge",
+    "license_sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+    "path": "src/megatron/bridge/models/qwen_vl/modelling_qwen3_vl/text_model.py",
+    "repository": "https://github.com/NVIDIA-NeMo/Megatron-Bridge",
+    "tag": "v0.5.0"
+  },
+  "validation_scope": "Offline CPU interface/behavior tests only; GPU lifecycle acceptance is a separate run receipt."
+}

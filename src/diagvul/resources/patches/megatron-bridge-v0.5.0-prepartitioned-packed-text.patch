@@ -1,0 +1,154 @@
+--- a/src/megatron/bridge/models/qwen_vl/qwen35_vl_provider.py
++++ b/src/megatron/bridge/models/qwen_vl/qwen35_vl_provider.py
+@@ -118,6 +118,9 @@
+     """
+ 
+     modality_keys: ClassVar[dict[str, str]] = {_IMAGES_MODALITY_KEY: _QWEN_VISUAL_ENCODER_KEY}
++
++    # Explicit GPT SFT input contract; the batch loader already partitioned THD/CP.
++    prepartitioned_packed_text: bool = False
+ 
+     # =========================================================================
+     # Hybrid Architecture (Qwen3-Next style)
+--- a/src/megatron/bridge/models/qwen_vl/modelling_qwen3_vl/model.py
++++ b/src/megatron/bridge/models/qwen_vl/modelling_qwen3_vl/model.py
+@@ -329,6 +329,58 @@
+                     param.requires_grad = True
+                 for param in self.vision_model.merger.parameters():
+                     param.requires_grad = True
++
++    def _forward_prepartitioned_packed_text(
++        self, *, input_ids, position_ids, labels, loss_mask, packed_seq_params,
++        runtime_gather_output, **kwargs,
++    ):
++        """Consume already partitioned GPT SFT tensors without changing their layout."""
++        if (not self.pre_process or not self.post_process or self.use_dist_train
++                or self.config.sequence_parallel or self.config.pipeline_model_parallel_size != 1
++                or (self.config.mtp_num_layers or 0) != 0):
++            raise ValueError("Prepartitioned packed text requires PP1, no SP/MTP, and no distributed vision path")
++        tensors = (input_ids, position_ids, labels, loss_mask)
++        if (any(not isinstance(value, torch.Tensor) for value in tensors)
++                or input_ids.ndim != 2 or input_ids.shape[0] != 1 or input_ids.shape[1] == 0
++                or any(value.shape != input_ids.shape or value.device != input_ids.device for value in tensors)
++                or any(value.dtype != torch.int64 for value in (input_ids, position_ids, labels))):
++            raise ValueError("Prepartitioned text tokens, positions, labels and loss mask must share one local [1, S] layout")
++        if (position_ids < 0).any() or not torch.isfinite(loss_mask).all():
++            raise ValueError("Prepartitioned text positions and loss mask must be finite and valid")
++        if packed_seq_params is None or packed_seq_params.qkv_format != "thd":
++            raise ValueError("Prepartitioned text requires explicit global THD metadata")
++        cu_q = packed_seq_params.cu_seqlens_q_padded
++        cu_q = packed_seq_params.cu_seqlens_q if cu_q is None else cu_q
++        cu_kv = packed_seq_params.cu_seqlens_kv_padded
++        cu_kv = packed_seq_params.cu_seqlens_kv if cu_kv is None else cu_kv
++        cp_size = self.pg_collection.cp.size()
++        if (not isinstance(cu_q, torch.Tensor) or not isinstance(cu_kv, torch.Tensor)
++                or cu_q.dtype != torch.int32 or cu_kv.dtype != torch.int32
++                or cu_q.ndim != 1 or cu_q.numel() < 2 or not torch.equal(cu_q, cu_kv)
++                or cu_q.device != input_ids.device or cu_q[0].item() != 0):
++            raise ValueError("Prepartitioned text requires identical global query/key cumulative lengths")
++        lengths = cu_q[1:] - cu_q[:-1]
++        if ((lengths <= 0).any() or (lengths % (2 * cp_size) != 0).any()
++                or cu_q[-1].item() != input_ids.shape[1] * cp_size):
++            raise ValueError("Prepartitioned text local length must match its unchanged global THD/CP partition")
++        if ((input_ids == self.image_token_id).any() or (input_ids == self.video_token_id).any()
++                or (input_ids == self.vision_start_token_id).any()):
++            raise ValueError("Prepartitioned packed text does not accept modality tokens")
++        embeddings = self.language_model.embedding(input_ids=input_ids, position_ids=None)
++        rotary = self.language_model.rotary_pos_emb
++        previous_thd = rotary.is_thd_format
++        # The supplied positions already follow the same CP partition as the tokens.
++        # Core's explicit local-frequency path applies RoPE once at those positions.
++        rotary.is_thd_format = True
++        try:
++            return self.language_model(
++                input_ids=input_ids, position_ids=position_ids, attention_mask=None,
++                decoder_input=embeddings, labels=labels, loss_mask=loss_mask,
++                packed_seq_params=packed_seq_params, runtime_gather_output=runtime_gather_output,
++                **kwargs,
++            )
++        finally:
++            rotary.is_thd_format = previous_thd
+ 
+     def forward(
+         self,
+@@ -377,6 +429,23 @@
+             output (torch.Tensor): Loss of shape [b, s] if labels are provided, otherwise logits of shape
+                 [b, s, vocab_size].
+         """
++        prepartitioned = getattr(self.config, "prepartitioned_packed_text", False)
++        if type(prepartitioned) is not bool:
++            raise ValueError("prepartitioned_packed_text must be an explicit boolean")
++        if prepartitioned:
++            if any(value is not None for value in (
++                pixel_values, pixel_values_videos, image_grid_thw, video_grid_thw,
++                image_input_mask, video_input_mask, cp_img_num, images_padded,
++                mm_token_type_ids, inference_params, inference_context, attention_mask,
++                extra_block_kwargs,
++            )):
++                raise ValueError("Prepartitioned packed text forbids vision/inference inputs and external attention masks")
++            return self._forward_prepartitioned_packed_text(
++                input_ids=input_ids, position_ids=position_ids, labels=labels,
++                loss_mask=loss_mask, packed_seq_params=packed_seq_params,
++                runtime_gather_output=runtime_gather_output, **kwargs,
++            )
++
+         del inference_context, mm_token_type_ids  # Unused, kept for API compatibility
+         assert inference_params is None, "not support inference"
+ 
+--- a/src/megatron/bridge/models/qwen_vl/modelling_qwen3_vl/attention.py
++++ b/src/megatron/bridge/models/qwen_vl/modelling_qwen3_vl/attention.py
+@@ -189,6 +189,7 @@
+                         q_pos_emb,
+                         config=self.config,
+                         cu_seqlens=cu_seqlens_q,
++                        cp_group=self.pg_collection.cp,
+                     )
+                 else:
+                     query = inference_context.apply_rotary_emb_query(
+@@ -204,6 +205,7 @@
+                     k_pos_emb,
+                     config=self.config,
+                     cu_seqlens=cu_seqlens_kv,
++                    cp_group=self.pg_collection.cp,
+                 )
+ 
+             # TODO, can apply positional embedding to value_layer so it has
+--- a/src/megatron/bridge/models/qwen_vl/modelling_qwen3_vl/rope.py
++++ b/src/megatron/bridge/models/qwen_vl/modelling_qwen3_vl/rope.py
+@@ -20,6 +20,7 @@
+ from megatron.core.inference.contexts import BaseInferenceContext
+ from megatron.core.models.common.embeddings.rope_utils import (
+     _apply_rotary_pos_emb_bshd,
++    apply_rotary_pos_emb,
+     get_pos_emb_on_this_cp_rank,
+ )
+ from megatron.core.packed_seq_params import PackedSeqParams
+@@ -350,6 +351,7 @@
+     freqs: Tensor,
+     config: Qwen3VLTransformerConfig,
+     cu_seqlens: Optional[Tensor] = None,
++    cp_group: torch.distributed.ProcessGroup = None,
+ ):
+     """
+     Reroute to the appropriate apply_rotary_pos_emb function depending on
+@@ -357,6 +359,20 @@
+ 
+     In Qwen3-VL, the shape of freqs is (seq_length, bs, 1, 2 * dim) instead of [max_seqlen, 1, 1, 2 * dim]
+     """
++    prepartitioned = getattr(config, "prepartitioned_packed_text", False)
++    if type(prepartitioned) is not bool:
++        raise ValueError("prepartitioned_packed_text must be an explicit boolean")
++    if prepartitioned:
++        if cp_group is None:
++            raise ValueError("Prepartitioned text RoPE requires the attention module's explicit CP group")
++        # Keep the Qwen attention path and its absolute local frequencies. Only the
++        # pointwise rotation uses Core's validated batch-one fused SBHD dispatch.
++        orig_t_dtype = t.dtype
++        if config.apply_rotary_pos_emb_in_fp32:
++            t = t.float()
++        result = apply_rotary_pos_emb(t, freqs, config, cu_seqlens=cu_seqlens, cp_group=cp_group)
++        return result.to(orig_t_dtype) if config.apply_rotary_pos_emb_in_fp32 else result
++
+     # Fused RoPE (TE kernels) is not supported for Qwen3-VL / Qwen3.5-VL because:
+     # 1. This function uses per-token absolute freqs with shape (seq_len, bs, 1, 2*dim),
+     #    which differs from the standard mcore format (max_seqlen, 1, 1, 2*dim).

@@ -1,0 +1,60 @@
+--- a/src/megatron/bridge/training/setup.py
++++ b/src/megatron/bridge/training/setup.py
+@@ -14,6 +14,7 @@
+ 
+ import inspect
+ import logging
++import os
+ import time
+ from functools import partial
+ from typing import Any, Callable, NamedTuple, Optional
+@@ -48,7 +49,7 @@
+ from megatron.bridge.training.config import ConfigContainer
+ from megatron.bridge.training.initialize import initialize_megatron, set_jit_fusion_options
+ from megatron.bridge.training.optim import setup_optimizer
+-from megatron.bridge.training.state import GlobalState
++from megatron.bridge.training.state import GlobalState, TrainState
+ from megatron.bridge.training.tensor_inspect import (
+     finalize_tensor_inspect_post_model_initialization,
+     initialize_tensor_inspect_pre_model_initialization,
+@@ -272,10 +273,23 @@
+         and _ckpt_ctx["local_checkpoint_manager"].find_latest() != -1
+     )
+ 
+-    # For PEFT, the pretrained checkpoint is loaded in the pre-wrap hook
++    # For PEFT, the pretrained checkpoint is loaded in the pre-wrap hook.
++    # DiagVul stage-2 uses an explicit weights-only warm start: load the prior
++    # adapter checkpoint, but create a fresh optimizer/scheduler and timeline.
++    peft_weights_only_warm_start = False
+     if cfg.peft is not None:
+         should_load_checkpoint = cfg.checkpoint.load is not None and checkpoint_exists(cfg.checkpoint.load)
+         if should_load_checkpoint:
++            peft_weights_only_warm_start = (
++                os.environ.get("MEGATRON_BRIDGE_PEFT_WEIGHTS_ONLY_WARM_START") == "1"
++            )
++            if peft_weights_only_warm_start and (
++                cfg.checkpoint.load_optim or cfg.checkpoint.load_rng
++            ):
++                raise ValueError(
++                    "PEFT weights-only warm start requires checkpoint.load_optim=false "
++                    "and checkpoint.load_rng=false."
++                )
+             # The finetune toggle is explicitly set to True in order to avoid loading optimizer and RNG states
+             # This is switched off here in order to load these states from the checkpoint
+             cfg.checkpoint.finetune = False
+@@ -300,6 +314,15 @@
+         ))
+         timers("load-checkpoint").stop(barrier=True)
+         timers.log(["load-checkpoint"])
++        if peft_weights_only_warm_start:
++            loaded_step = state.train_state.step
++            state.train_state = TrainState()
++            cfg.checkpoint.finetune = True
++            print_rank_0(
++                "Loaded PEFT adapter weights from checkpoint step "
++                f"{loaded_step}; reset TrainState, optimizer, scheduler, and RNG "
++                "for a new fine-tuning stage."
++            )
+ 
+     # Finalize NVIDIA DLFw Inspect after model is built (attach loggers, module names, parallelism groups)
+     finalize_tensor_inspect_post_model_initialization(

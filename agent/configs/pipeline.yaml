@@ -1,0 +1,16 @@
+model_catalog_path: configs/models.yaml
+agent_models:
+  code_evidence_checker: minimax
+  context_evidence_checker: kimi
+  evidence_reviewer: terra
+  line_localizer: minimax
+  patch_generator: kimi
+  repair_reviewer: terra
+  cwe_candidate_validator: kimi
+  security_profiler: kimi
+  security_verifier: kimi
+cwe:
+  config_path: configs/cwe/retrieval.yaml
+runtime:
+  nonvul_assessment_mode: independent_full
+  node_timeout_seconds: 1200

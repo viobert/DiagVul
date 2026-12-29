@@ -1,0 +1,62 @@
+stage: sft
+do_train: true
+do_eval: false
+finetuning_type: lora
+lora_target: all
+lora_rank: 16
+lora_alpha: 32
+lora_dropout: 0.05
+dataset: diagvul_train
+template: qwen3_5_nothink
+cutoff_len: 114064
+train_on_prompt: false
+preprocessing_num_workers: 1
+disable_shuffling: false
+overwrite_output_dir: false
+logging_steps: 10
+report_to: none
+
+per_device_train_batch_size: 1
+gradient_accumulation_steps: 2
+num_train_epochs: 2.0
+learning_rate: 0.0001
+lr_scheduler_type: cosine
+adam_beta1: 0.9
+adam_beta2: 0.999
+adam_epsilon: 1.0e-08
+weight_decay: 0.01
+max_grad_norm: 1.0
+bf16: true
+tf32: true
+seed: 42
+
+tensor_model_parallel_size: 2
+pipeline_model_parallel_size: 1
+context_parallel_size: 4
+expert_model_parallel_size: 1
+sequence_parallel: false
+use_distributed_optimizer: true
+overlap_param_gather: true
+overlap_grad_reduce: true
+mixed_precision: bf16_mixed
+supervised_token_only_cross_entropy: true
+recompute_granularity: full
+recompute_method: uniform
+recompute_num_layers: 1
+bias_activation_fusion: true
+apply_rope_fusion: true
+masked_softmax_fusion: true
+cross_entropy_loss_fusion: true
+use_packed_sequences: true
+export_hf_on_finish: false
+trust_remote_code: false
+
+extra_config:
+  model.attention_backend: flash
+  model.mtp_num_layers: null
+  model.mtp_loss_scaling_factor: 0.0
+  model.gradient_accumulation_fusion: false
+  model.prepartitioned_packed_text: true
+  peft.target_modules: [linear_qkv, linear_proj, linear_fc1, linear_fc2, in_proj, out_proj]
+  peft.dropout: 0.05
+  dataset.packed_sequence_specs.num_tokenizer_workers: 1
